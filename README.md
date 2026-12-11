@@ -1,0 +1,61 @@
+# PDF to Markdown workspace
+
+Each project folder under `source-books/` holds one authoritative PDF, one searchable Markdown conversion, and its review records. [AGENTS.md](AGENTS.md) describes the conversion and visual review workflow.
+
+Git ignores the entire `source-books/` directory, including PDFs, extractions, converted Markdown, and Obsidian exports. Git also ignores PDF files anywhere in the workspace.
+
+## Phase 1: Convert PDF to Markdown
+
+### Start a project
+
+The harness uses Swift and macOS PDFKit. Install the Xcode Command Line Tools if Swift is unavailable. From the workspace root, create a folder under `source-books/` and place the source PDF directly inside it, then run:
+
+```sh
+swift convert.swift init "New Project"
+```
+
+This creates a page-anchored `*_Draft.md`, a `*_Validation_Checklist.md`, a `*_Validation_Report.md`, and an archived initial extraction in `source/`. Existing conversion files are protected from overwrite. PDFKit extracts selectable text. Image-only text and complex layouts are handled during conversion and review.
+
+Copy [the progress tracker template](templates/Progress.md) to `source-books/New Project/Progress.md`. Maintain it manually as a handoff between batches. Read it alongside the checklist and discrepancy report when resuming a project.
+
+### Triage the extraction
+
+Compare each page render with the initial extraction. In the checklist, classify the page as text, mixed, scanned, illustration-only, or blank. Flag layout and content that need reconstruction, including multi-column text, sidebars, tables, forms, and text inside images. Pages with selectable text still need this pass. Use OCR selectively for missing text and verify any recovered transcription against the PDF.
+
+The initial conversion is complete when every physical page has an anchor and a recorded triage result. Visual verification of the reconstructed Markdown follows.
+
+### Review in batches
+
+```sh
+review_dir=$(mktemp -d)
+swift convert.swift render "New Project" 1 5 "$review_dir"
+swift convert.swift check "New Project"
+```
+
+Render a small range into a fresh directory, inspect the PNGs alongside the Markdown, and record the scope, corrections, and open issues in the project files. Page numbers count from the first physical PDF page. The `check` command verifies the page anchors and checklist row sequence. The checklist records visual review coverage.
+
+After each batch and before pausing, update `Progress.md` with the next physical page and feature to work on. If a page is partly reviewed, record where to pick up within it.
+
+Use the completion criteria in [AGENTS.md](AGENTS.md) before renaming the draft to `*_Validated.md`. Record the final check result and remaining source ambiguities in the review records.
+
+## Phase 2: Build the Obsidian vault
+
+Use the consolidated Markdown from Phase 1 and the original PDF to generate the project's Obsidian folders. The Markdown supplies the searchable notes, and the PDF supplies the selected source images.
+
+Run the separate exporter from the workspace root with Python 3.10 or newer:
+
+```sh
+python3 export_obsidian.py Warhammer
+```
+
+Open the project's `obsidian/` folder as a vault and start at `Rulebook.md`. The export builds subject notes, links from the source navigation, and an index of physical PDF pages. The source discrepancy report is included as a reference note.
+
+For another project, pass its path relative to `source-books/`, such as `"Publisher/New Project"`. The exporter uses top-level navigation when the Markdown has it. An optional `obsidian-export.json` can specify chapter pages, more granular splits, and PDF images. Copy [the example configuration](templates/obsidian-export.example.json) into the project folder as `obsidian-export.json` and replace its sample headings, pages, and crops. Image crops are fractions of page width and height in `[x, y, width, height]` order, measured from the top left. Selected images are rendered with PDFKit and cropped using macOS `sips`.
+
+For each image, `page` is the physical PDF page to render. An optional `target` uses its own physical `page` and Markdown `heading` to place the embed directly below that heading. Leave out `target` to embed at the source page anchor. For a multi-page table, list the crops in source order and give each part the same target beside the searchable transcription.
+
+The exporter verifies links before publishing, preserves unrelated vault files, and protects edited generated files from replacement. Make source corrections in the parent project's consolidated Markdown so future exports include them.
+
+When selecting images, prioritize maps and tables whose layout is difficult to preserve in Markdown. Include rules diagrams, illustrated examples, forms, flowcharts, reference cards, handouts, and puzzles when the visual layout matters. Include subject illustrations when they serve as a reference. Covers, decorative chapter openers, and other decorative artwork are opt-in. Keep map keys, table transcriptions, and form fields searchable alongside the images.
+
+Carry image candidates forward from the Phase 1 checklist and record their selection or omission in the discrepancy report. Preview from draft Markdown as needed. For final review, export from validated Markdown, open the vault in Obsidian, and check image placement, crop legibility, links inside tables, and the order of multi-page images. Record the reviewed export and source limitations in the discrepancy report.

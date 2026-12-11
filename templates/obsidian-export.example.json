@@ -1,0 +1,26 @@
+{
+  "extra_sections": [
+    {"page": 2, "heading": "Regional Map", "title": "Regional Map", "group": "Setting"},
+    {"page": 3, "heading": "Equipment Reference", "title": "Equipment Reference", "group": "Equipment"}
+  ],
+  "assets": [
+    {
+      "title": "Regional Map",
+      "page": 2,
+      "crop": [0.1, 0.1, 0.8, 0.8],
+      "target": {"page": 2, "heading": "Regional Map"}
+    },
+    {
+      "title": "Equipment Reference, Part 1",
+      "page": 3,
+      "crop": [0.1, 0.15, 0.8, 0.7],
+      "target": {"page": 3, "heading": "Equipment Reference"}
+    },
+    {
+      "title": "Equipment Reference, Part 2",
+      "page": 4,
+      "crop": [0.1, 0.15, 0.8, 0.7],
+      "target": {"page": 3, "heading": "Equipment Reference"}
+    }
+  ]
+}
