@@ -16,7 +16,7 @@ swift convert.swift init "New Project"
 
 This creates a page-anchored `*_Draft.md`, a `*_Validation_Checklist.md`, a `*_Validation_Report.md`, and an archived initial extraction in `source/`. Existing conversion files are protected from overwrite. PDFKit extracts selectable text. Image-only text and complex layouts are handled during conversion and review.
 
-Copy [the progress tracker template](templates/Progress.md) to `source-books/New Project/Progress.md`. Maintain it manually as a handoff between batches. Read it alongside the checklist and discrepancy report when resuming a project.
+The review command creates `Progress.md` from [the tracker template](templates/Progress.md) when needed. The checklist records the durable state of each page.
 
 ### Triage the extraction
 
@@ -24,19 +24,19 @@ Compare each page render with the initial extraction. In the checklist, classify
 
 The initial conversion is complete when every physical page has an anchor and a recorded triage result. Visual verification of the reconstructed Markdown follows.
 
-### Review in batches
+### Run or resume review
+
+Ask the conversion agent to complete Phase 1 in one run. It follows [AGENTS.md](AGENTS.md), saving each page's evidence and continuing through packets until the checklist is complete.
 
 ```sh
-review_dir=$(mktemp -d)
-swift convert.swift render "New Project" 1 5 "$review_dir"
-swift convert.swift check "New Project"
+python3 review.py next "New Project"
+python3 review.py status "New Project"
+python3 review.py check "New Project"
 ```
 
-Render a small range into a fresh directory, inspect the PNGs alongside the Markdown, and record the scope, corrections, and open issues in the project files. Page numbers count from the first physical PDF page. The `check` command verifies the page anchors and checklist row sequence. The checklist records visual review coverage.
+Run `next` after a restart or context loss. It verifies the intake PDF hash, refreshes the checkpoint in `Progress.md`, and renders the next incomplete pages into a temporary packet. Each page has a Markdown file with the PDF image, draft text, initial extraction, and existing checklist notes. Use `--batch-size` to adjust packet size. Save review results in the project files before moving on.
 
-After each batch and before pausing, update `Progress.md` with the next physical page and feature to work on. If a page is partly reviewed, record where to pick up within it.
-
-Use the completion criteria in [AGENTS.md](AGENTS.md) before renaming the draft to `*_Validated.md`. Record the final check result and remaining source ambiguities in the review records.
+The independent final validator uses `check` for mechanical checks, then verifies reference destinations and evaluates source ambiguities. Its verdict goes in the report before the conversion agent promotes the checked draft to `*_Validated.md`.
 
 ## Phase 2: Build the Obsidian vault
 

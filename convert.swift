@@ -1,6 +1,7 @@
 #!/usr/bin/swift
 
 import AppKit
+import CryptoKit
 import Foundation
 import PDFKit
 
@@ -105,10 +106,22 @@ struct Project {
             checklist += "| \(number) | \(extraction) | \(triage) | Pending | |\n"
         }
 
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        var hash = SHA256()
+        while let chunk = try input.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+            hash.update(data: chunk)
+        }
+        let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+
         let report = """
         # Validation Report
 
         Source PDF: \(source.lastPathComponent)
+
+        SHA-256: `\(digest)`
+
+        Physical PDF page count: \(pdf.pageCount)
 
         ## Coverage
 

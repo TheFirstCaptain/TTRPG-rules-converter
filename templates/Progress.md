@@ -8,10 +8,10 @@ Use **Pending**, **In progress**, **Blocked**, or **Done** for each step. Recons
 | Extract text and triage pages | Pending | Initial extraction under `source/` and page checklist |
 | Reconstruct the Markdown | Pending | Most recent physical page range and sections reconstructed |
 | Verify against rendered pages | Pending | Checklist for full and partial review coverage |
-| Run final checks and resolve blockers | Pending | `convert.swift check` result and any remaining issues in the report |
+| Run final checks and resolve blockers | Pending | Independent validator verdict, checked Markdown SHA-256, and remaining issues in the report |
 
 ## Resume here
 
-- **Next action** — Record the physical page or range and the exact feature to work on.
+- **Next action** — Use the generated review queue checkpoint for the next physical pages and features. Record manual handoffs here.
 - **Unfinished work** — Record where to pick up within a partial batch or page.
 - **Blocking issues** — Point to specific entries in the discrepancy report or record “None.”
