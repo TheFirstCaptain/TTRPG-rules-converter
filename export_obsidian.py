@@ -310,7 +310,9 @@ def digest(path):
 def export(project, config):
     candidates = [path for path in project.glob("*.md") if path.name.endswith(("_Validated.md", "_Draft.md"))]
     if len(candidates) != 1:
-        raise ValueError("Expected one consolidated Markdown file ending in _Validated.md or _Draft.md.")
+        raise ValueError("Expected one consolidated Markdown file, which must end in _Validated.md for export.")
+    if not candidates[0].name.endswith("_Validated.md"):
+        raise ValueError("Complete Phase 1 and independent validation before exporting to Obsidian. Expected a _Validated.md file.")
     reports = list(project.glob("*_Validation_Report.md"))
     report = reports[0].read_text() if len(reports) == 1 else ""
     notes, assets = build_notes(candidates[0].read_text(), config, report)

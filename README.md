@@ -26,7 +26,7 @@ The initial conversion is complete when every physical page has an anchor and a 
 
 ### Run or resume review
 
-Ask the conversion agent to complete Phase 1 in one run. It follows [AGENTS.md](AGENTS.md), saving each page's evidence and continuing through packets until the checklist is complete.
+Ask the lead conversion agent to complete Phase 1 in one continuous coordinated run with up to three parallel reviewers assigned non-overlapping pages. The lead integrates page-specific corrections and findings into the shared files. It follows [AGENTS.md](AGENTS.md), saving each page's evidence and immediately continuing through packets until independent validation approves the conversion. Progress reports and checkpoints occur during the active run. The task ends only after validation and promotion, an explicit user pause, or a blocker that prevents further authorized work.
 
 ```sh
 python3 review.py next "New Project"
@@ -40,7 +40,9 @@ The independent final validator uses `check` for mechanical checks, then verifie
 
 ## Phase 2: Build the Obsidian vault
 
-Use the consolidated Markdown from Phase 1 and the original PDF to generate the project's Obsidian folders. The Markdown supplies the searchable notes, and the PDF supplies the selected source images.
+Begin Phase 2 only after independent validation is complete and the approved Markdown has been promoted to `*_Validated.md`. Defer all Obsidian work, including previews and image selection, until then.
+
+Use the validated Markdown from Phase 1 and the original PDF to generate the project's Obsidian folders. The Markdown supplies the searchable notes, and the PDF supplies the selected source images.
 
 Run the separate exporter from the workspace root with Python 3.10 or newer:
 
@@ -58,4 +60,4 @@ The exporter verifies links before publishing, preserves unrelated vault files, 
 
 When selecting images, prioritize maps and tables whose layout is difficult to preserve in Markdown. Include rules diagrams, illustrated examples, forms, flowcharts, reference cards, handouts, and puzzles when the visual layout matters. Include subject illustrations when they serve as a reference. Covers, decorative chapter openers, and other decorative artwork are opt-in. Keep map keys, table transcriptions, and form fields searchable alongside the images.
 
-Carry image candidates forward from the Phase 1 checklist and record their selection or omission in the discrepancy report. Preview from draft Markdown as needed. For final review, export from validated Markdown, open the vault in Obsidian, and check image placement, crop legibility, links inside tables, and the order of multi-page images. Record the reviewed export and source limitations in the discrepancy report.
+Carry image candidates forward from the Phase 1 checklist and record their selection or omission in the discrepancy report. Export from validated Markdown, open the vault in Obsidian, and check image placement, crop legibility, links inside tables, and the order of multi-page images. Record the reviewed export and source limitations in the discrepancy report.
