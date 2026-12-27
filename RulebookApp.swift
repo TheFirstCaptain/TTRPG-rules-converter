@@ -2,7 +2,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 let bundle = Bundle.main.bundleURL
-let contents = bundle.appendingPathComponent("Contents")
+let contents = bundle.appendingPathComponent("Contents/Resources")
 func launchSetting(_ name: String) -> String? {
     try? String(contentsOf: contents.appendingPathComponent(name), encoding: .utf8)
         .trimmingCharacters(in: .newlines)
@@ -58,6 +58,10 @@ final class Dashboard: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTabl
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let iconURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let icon = NSImage(contentsOf: iconURL) {
+            app.applicationIconImage = icon
+        }
         let menu = NSMenu()
         let appMenu = NSMenuItem()
         menu.addItem(appMenu)

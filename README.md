@@ -87,6 +87,9 @@ open the app directly from Finder. Rebuild after source changes using
 `./build-app.sh`. The bundle uses the workspace in which it was built and the
 Codex CLI and PATH captured during the build.
 
+The build generates the macOS app icon from `assets/AppIcon.png` and includes
+it in the application bundle. Replace the PNG and rebuild to update the icon.
+
 Choose an existing project or import a PDF with New Conversion. Start / Resume
 Conversion launches Codex with the existing authentication, workspace sandbox,
 and subagent support. The project checklist remains the durable review queue.
