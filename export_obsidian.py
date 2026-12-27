@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from progress_state import checkpoint, export_progress
 
 
 ROOT = Path(__file__).resolve().parent
@@ -280,11 +281,14 @@ def write_assets(project, assets, stage, scratch):
     renders = scratch / "renders"
     module_cache = scratch / "swift-cache"
     for page in sorted({item["page"] for item in assets.values()}):
+        checkpoint(project, wait=True)
         subprocess.run(
             ["swift", "-module-cache-path", str(module_cache), str(ROOT / "convert.swift"),
              "render", str(project), str(page), str(page), str(renders)], check=True, cwd=ROOT
         )
-    for path, item in assets.items():
+    for index, (path, item) in enumerate(assets.items()):
+        checkpoint(project, wait=True)
+        export_progress(project, "Preparing images", index, len(assets))
         original = renders / f"page-{item['page']}.png"
         destination = stage / path
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -313,6 +317,8 @@ def export(project, config):
         raise ValueError("Expected one consolidated Markdown file, which must end in _Validated.md for export.")
     if not candidates[0].name.endswith("_Validated.md"):
         raise ValueError("Complete Phase 1 and independent validation before exporting to Obsidian. Expected a _Validated.md file.")
+    checkpoint(project, wait=True)
+    export_progress(project, "Building notes and checking links")
     reports = list(project.glob("*_Validation_Report.md"))
     report = reports[0].read_text() if len(reports) == 1 else ""
     notes, assets = build_notes(candidates[0].read_text(), config, report)
@@ -343,7 +349,9 @@ def export(project, config):
             stage.mkdir()
         for path in previous:
             (stage / path).unlink(missing_ok=True)
-        for path, body in notes.items():
+        for index, (path, body) in enumerate(notes.items()):
+            checkpoint(project, wait=True)
+            export_progress(project, "Writing notes", index, len(notes))
             output = stage / path
             if not output.resolve().is_relative_to(stage.resolve()):
                 raise ValueError(f"Export path leaves the vault: {path}")
@@ -352,7 +360,10 @@ def export(project, config):
         for path in assets:
             if not (stage / path).resolve().is_relative_to(stage.resolve()):
                 raise ValueError(f"Asset path leaves the vault: {path}")
+        export_progress(project, "Preparing images", 0, len(assets))
         write_assets(project, assets, stage, scratch)
+        checkpoint(project, wait=True)
+        export_progress(project, "Publishing vault")
         (stage / MANIFEST).write_text(json.dumps({path: digest(stage / path) for path in sorted(paths)}, indent=2) + "\n")
         backup = scratch / "old"
         if destination.exists():
@@ -363,6 +374,7 @@ def export(project, config):
             if backup.exists():
                 backup.rename(destination)
             raise
+    export_progress(project, "Vault generated — inspection pending", len(assets), len(assets))
     print(f"Exported and checked {len(notes)} notes and {len(assets)} images in {destination}.")
 
 

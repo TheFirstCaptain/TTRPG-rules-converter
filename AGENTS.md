@@ -34,3 +34,11 @@
 - Use `python3 export_obsidian.py "<project>"` for the separate export. Keep the vault under `<project>/obsidian/` and PDF images under `<project>/obsidian/assets/`. Make source corrections in the consolidated Markdown and regenerate the vault.
 - Inspect the generated image crops for clipping and legibility. Verify the embeds appear in the relevant notes and record the pages inspected and any missing or unreadable details in the discrepancy report.
 - Phase 2 is complete when the vault was generated from the validated Markdown and its matching PDF, every image candidate has a recorded decision, and every selected crop is legible and appears in the intended note with searchable text where applicable. Open the vault in Obsidian and verify navigation, linked tables, and multi-page image order. Record the reviewed export and any remaining source limitations in the discrepancy report.
+
+# Progress window and run controls
+
+- Open the native dashboard from the workspace root with `swift progress.swift "<project>"` when requested. Its live counts use the saved checklist, export configuration, and vault manifest.
+- Before taking a new page assignment, merging a completed page, beginning independent validation, or starting a Phase 2 manual step, check `python3 progress_state.py checkpoint "<project>"`. Finish saving any already-completed evidence before honoring a pause or stop. Refresh the tracker and preserve unfinished assignments. Pause means remain available and poll the control until resumed or stopped. Stop means end the current run after saving the checkpoint. Resume clears the control; a stopped agent run must be explicitly restarted. Do not leave reviewers running after a stop.
+- During Phase 2, record image decisions and final application review in the report and Progress.md as before. The exporter cooperatively checks the same control at safe staging boundaries. It waits on pause and exits on stop without publishing unfinished staged work.
+
+- For app-managed runs launched by `app_worker.py`, Pause and Stop both end the Codex session after saving completed evidence, refreshing the tracker, and stopping reviewers. Resume starts a new Codex session from the durable queue. The exporter exits its staging area on either request in app-managed runs. Closing the app requests Pause and waits for managed sessions to return.

@@ -61,3 +61,41 @@ The exporter verifies links before publishing, preserves unrelated vault files, 
 When selecting images, prioritize maps and tables whose layout is difficult to preserve in Markdown. Include rules diagrams, illustrated examples, forms, flowcharts, reference cards, handouts, and puzzles when the visual layout matters. Include subject illustrations when they serve as a reference. Covers, decorative chapter openers, and other decorative artwork are opt-in. Keep map keys, table transcriptions, and form fields searchable alongside the images.
 
 Carry image candidates forward from the Phase 1 checklist and record their selection or omission in the discrepancy report. Export from validated Markdown, open the vault in Obsidian, and check image placement, crop legibility, links inside tables, and the order of multi-page images. Record the reviewed export and source limitations in the discrepancy report.
+
+## Native progress window
+
+From the workspace root, launch the macOS dashboard:
+
+```sh
+swift progress.swift DC20
+```
+
+Choose a project and switch between Phase 1 and Phase 2. The window refreshes every two seconds using saved checklist rows, the export configuration and the vault manifest. Phase 1 shows whole-page verification progress, including the next queued pages. Phase 2 shows configured images, existing vault counts and live export activity. The final manual inspection remains documented in Progress.md.
+
+Pause and Stop request a safe checkpoint. Resume clears the request. The exporter waits while paused and abandons unfinished staging on Stop. The conversion agent checks the control between review assignments and saves completed evidence before stopping. Resume after Stop requires asking the conversion agent to restart the saved queue (or rerunning the exporter). The dashboard can remain open independently of a run.
+
+## Rulebook Converter macOS app
+
+Run from the workspace root:
+
+```sh
+./launch-app.sh
+```
+
+This builds and opens `.build/Rulebook Converter.app`. After the first build,
+open the app directly from Finder. Rebuild after source changes using
+`./build-app.sh`. The bundle uses the workspace in which it was built and the
+Codex CLI and PATH captured during the build.
+
+Choose an existing project or import a PDF with New Conversion. Start / Resume
+Conversion launches Codex with the existing authentication, workspace sandbox,
+and subagent support. The project checklist remains the durable review queue.
+The saved checkpoint, report excerpts, and Codex activity update every two
+seconds. Pause and Stop take effect at cooperative checkpoints. Closing the
+window or quitting requests Pause and waits for managed workers to save and exit.
+Reopen and select Start / Resume to continue. Avoid running a separate manual
+review against a project while the app manages it.
+
+Select Obsidian vault after Phase 1 validation to run the separate Phase 2
+workflow. The Open Vault button opens an existing vault in Obsidian. The
+conversion and export logs are stored in each project's `.app-activity.log`.

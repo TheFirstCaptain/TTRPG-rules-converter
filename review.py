@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 from export_obsidian import ROOT, SOURCE_BOOKS, PAGE, FENCE
+from progress_state import checkpoint
 
 
 def only(paths, label):
@@ -115,6 +116,8 @@ def run(args):
                     else " Ready for independent final validation.")
     update_progress(folder / "Progress.md", summary)
     print(summary, flush=True)
+    if args.action == "next":
+        checkpoint(folder)
     if args.action == "next" and pending:
         archive = only((folder / "source").glob("*_Initial_Extract.md"), "initial extraction")
         extracted = sections(archive)

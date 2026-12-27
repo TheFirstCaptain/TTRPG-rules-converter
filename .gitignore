@@ -1,3 +1,5 @@
 /source-books/
 *.[pP][dD][fF]
 .DS_Store
+
+/.build/
