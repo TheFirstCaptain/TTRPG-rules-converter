@@ -42,3 +42,13 @@
 - During Phase 2, record image decisions and final application review in the report and Progress.md as before. The exporter cooperatively checks the same control at safe staging boundaries. It waits on pause and exits on stop without publishing unfinished staged work.
 
 - For app-managed runs launched by `app_worker.py`, Pause and Stop both end the Codex session after saving completed evidence, refreshing the tracker, and stopping reviewers. Resume starts a new Codex session from the durable queue. The exporter exits its staging area on either request in app-managed runs. Closing the app requests Pause and waits for managed sessions to return.
+
+# Source contradiction decisions
+
+- When PDF-only review identifies rule-changing conflicts that require user clarification, maintain `contradictions.json` in the project folder. Store a JSON array of objects with stable unique string keys `id`, `page` (physical page or range as a string), `title`, `conflict` (the competing source wording and impact), `proposed` (a specific suggested ruling), and `ruling` (empty string until the user approves or supplies a custom ruling). Preserve existing entries and decisions when adding findings. Do not invent user approvals.
+- Finish independent review of unaffected pages and record all outstanding conflicts in the queue, then refresh Progress.md and return from an app-managed run so the UI can collect decisions. The managed worker waits for clarification by returning to the app. Once all rulings are recorded, Resume authorizes applying them and continuing independent validation.
+- On resume, read the queue. Incorporate each approved ruling as a clearly labeled user-approved interpretation near the affected source wording in the consolidated Markdown and record its exact text in the report. Preserve the source wording and printed references. The independent validator must verify that the approved rulings address the corresponding conflicts, that they are applied faithfully, and that remaining unapproved rule-changing ambiguities still block promotion.
+
+# Phase 2 dashboard steps
+
+- Maintain a Phase 2 status table in Progress.md during vault work, using the same Step / Status / Evidence columns and Pending, In progress, Blocked, or Done statuses as Phase 1. Use these exact step names: Review image candidates, Configure image crops, Generate Obsidian vault, Inspect crops and embeds, Review in Obsidian. Update each row as evidence is saved, including specific blockers. The exporter supplies live counts for generation. Mark application review Done only after reviewing in Obsidian.

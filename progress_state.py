@@ -58,6 +58,7 @@ def export_progress(project, step, done=0, total=0):
 
 
 def snapshot(project):
+    from contradictions import items
     from review import checklist_rows, sections
     from export_obsidian import MANIFEST
     checklists = list(project.glob("*_Validation_Checklist.md"))
@@ -76,7 +77,7 @@ def snapshot(project):
     assets = json.loads(manifest.read_text()) if manifest.exists() else {}
     config = read_state(project, "obsidian-export.json", {})
     tracker = project / "Progress.md"
-    return dict(project=str(project.relative_to(BOOKS)), total=pages, anchored=anchored,
+    state = dict(project=str(project.relative_to(BOOKS)), total=pages, anchored=anchored,
                 triaged=triaged, reviewed=reviewed, validated=bool(validated),
                 control=control(project), selected=len(config.get("assets", [])),
                 images=sum(path.startswith("assets/") for path in assets),
@@ -84,15 +85,21 @@ def snapshot(project):
                 export=read_state(project, ".export-progress.json", {}),
                 appRun=read_state(project, ".app-run.json", {}),
                 workerActive=managed_worker_active(project),
+                contradictions=items(project),
                 tracker=tracker.read_text() if tracker.exists() else "",
                 nextPages=[page for page, row in rows.items()
                            if row.get("Visual review", "").casefold() != "whole page"][:8])
+    from phase_steps import phase_steps
+    state["steps"] = phase_steps(state)
+    return state
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["projects", "snapshot", "pause", "run", "stop", "checkpoint"])
+    parser.add_argument("action", choices=["projects", "snapshot", "pause", "run", "stop", "checkpoint", "decide"])
     parser.add_argument("project", nargs="?")
+    parser.add_argument("identifier", nargs="?")
+    parser.add_argument("ruling", nargs="?")
     args = parser.parse_args()
     if args.action == "projects":
         print(json.dumps(sorted({str(p.parent.relative_to(BOOKS)) for p in BOOKS.rglob("*")
@@ -102,6 +109,11 @@ def main():
     project = project_path(args.project)
     if args.action == "snapshot":
         print(json.dumps(snapshot(project)))
+    elif args.action == "decide":
+        from contradictions import decide
+        if args.identifier is None or args.ruling is None:
+            parser.error("decide requires an identifier and ruling")
+        decide(project, args.identifier, args.ruling)
     elif args.action == "checkpoint":
         checkpoint(project)
     else:

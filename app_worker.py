@@ -7,6 +7,7 @@ import sys
 
 from progress_state import ROOT, project_path, control, save_state
 from review import checklist_rows
+from contradictions import pending
 
 
 def reviewed_pages(project):
@@ -55,6 +56,9 @@ def main():
                            "returning. If blocked, record the specific blocker in Progress.md.")
             stalled = 0
             while control(project) == "run":
+                if args.phase == "conversion" and pending(project):
+                    save_state(project, ".app-run.json", {"phase": args.phase, "status": "clarification"})
+                    return
                 before = reviewed_pages(project)
                 result = subprocess.run([args.codex, "exec", "--json", "--subagents",
                                          "--sandbox", "workspace-write", "-C", str(ROOT), prompt],
@@ -63,6 +67,9 @@ def main():
                     break
                 if result.returncode:
                     raise RuntimeError(f"Codex exited with status {result.returncode}")
+                if args.phase == "conversion" and pending(project):
+                    save_state(project, ".app-run.json", {"phase": args.phase, "status": "clarification"})
+                    return
                 if args.phase == "vault" or list(project.glob("*_Validated.md")):
                     break
                 after = reviewed_pages(project)
