@@ -90,8 +90,11 @@ Codex CLI and PATH captured during the build.
 The build generates the macOS app icon from `assets/AppIcon.png` and includes
 it in the application bundle. Replace the PNG and rebuild to update the icon.
 
-Choose an existing project or import a PDF with New Conversion. Start / Resume
-Conversion launches Codex with the existing authentication, workspace sandbox,
+Choose an existing project or click New Conversion to select a PDF from your Mac or
+iCloud Drive. Enter the project name to create a folder under `source-books/` and
+copy the PDF with its original filename. The app opens Convert to Markdown, where
+you can start the conversion manually. Start / Resume Conversion launches Codex
+with the existing authentication, workspace sandbox,
 and subagent support. The project checklist remains the durable review queue.
 The saved checkpoint, report excerpts, and Codex activity update every two
 seconds. Pause and Stop take effect at cooperative checkpoints. Closing the

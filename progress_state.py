@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Durable progress and cooperative run controls shared by the dashboard and workers."""
 import argparse
+from datetime import date
+from hashlib import sha256
 import fcntl
 import json
+import re
 from pathlib import Path
 import tempfile
 import time
@@ -94,9 +97,59 @@ def snapshot(project):
     return state
 
 
+def save_text(path, text):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                     delete=False) as handle:
+        handle.write(text)
+    Path(handle.name).replace(path)
+
+
+def complete_obsidian_review(project):
+    from export_obsidian import MANIFEST, digest
+    from review import only
+
+    with (project / ".app-worker.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("Wait for the active worker to finish before recording your review.")
+        state = snapshot(project)
+        steps = state["steps"]["vault"]
+        if not all(step["status"] == "Done" for step in steps[:-1]):
+            raise ValueError("Complete validation, image selection, export and crop inspection first.")
+        if steps[-1]["status"] == "Done":
+            return
+
+        tracker = project / "Progress.md"
+        text = state["tracker"]
+        before, separator, phase_two = text.partition("## Phase 2")
+        pattern = r"(?m)^\| Review in Obsidian \| [^|]* \| .*? \|[ \t]*$"
+        evidence = "User confirmed navigation, linked tables, embedded images and multi-page image order in Obsidian."
+        updated, count = re.subn(pattern, f"| Review in Obsidian | Done | {evidence} |", phase_two)
+        if not separator or count != 1:
+            raise ValueError("Expected one Review in Obsidian row in the Phase 2 tracker.")
+        report = only(project.glob("*_Validation_Report.md"), "validation report")
+        vault = project / "obsidian"
+        manifest = vault / MANIFEST
+        manifest_bytes = manifest.read_bytes()
+        entries = json.loads(manifest_bytes)
+        for relative, expected in entries.items():
+            path = vault / relative
+            if not path.resolve().is_relative_to(vault.resolve()) or not path.is_file() or digest(path) != expected:
+                raise ValueError(f"Generated vault file is missing or changed: {relative}. Reconcile it before approving.")
+        fingerprint = sha256(manifest_bytes).hexdigest()
+        record = (f"- {date.today().isoformat()}: {evidence} Reviewed export contains "
+                  f"{state['notes']} notes and {state['images']} images. "
+                  f"Export manifest SHA-256: `{fingerprint}`.")
+        report_text = report.read_text()
+        if record not in report_text:
+            save_text(report, report_text.rstrip() + "\n\n## User-approved Obsidian review\n\n" + record + "\n")
+        save_text(tracker, before + separator + updated)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["projects", "snapshot", "pause", "run", "stop", "checkpoint", "decide"])
+    parser.add_argument("action", choices=["projects", "snapshot", "pause", "run", "stop", "checkpoint", "decide", "complete-review"])
     parser.add_argument("project", nargs="?")
     parser.add_argument("identifier", nargs="?")
     parser.add_argument("ruling", nargs="?")
@@ -114,6 +167,8 @@ def main():
         if args.identifier is None or args.ruling is None:
             parser.error("decide requires an identifier and ruling")
         decide(project, args.identifier, args.ruling)
+    elif args.action == "complete-review":
+        complete_obsidian_review(project)
     elif args.action == "checkpoint":
         checkpoint(project)
     else:
