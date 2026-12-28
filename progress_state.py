@@ -5,6 +5,7 @@ from datetime import date
 from hashlib import sha256
 import fcntl
 import json
+import os
 import re
 from pathlib import Path
 import tempfile
@@ -19,6 +20,33 @@ def project_path(name):
     if not project.is_relative_to(BOOKS) or project == BOOKS or not project.is_dir():
         raise ValueError("Choose a project under source-books")
     return project
+
+
+def markdown_output(project):
+    return project / "output" / "markdown-conversion"
+
+
+def vault_output(project):
+    return project / "output" / "obsidian-conversion"
+
+
+def validated_markdown_files(project):
+    return list(markdown_output(project).glob("*_Validated.md"))
+
+
+def project_names():
+    projects = []
+    for directory, subdirectories, filenames in os.walk(BOOKS):
+        folder = Path(directory)
+        if folder == BOOKS:
+            continue
+        if any(Path(name).suffix.lower() == ".pdf" and (folder / name).is_file()
+               for name in filenames):
+            projects.append(str(folder.relative_to(BOOKS)))
+            # Output and extraction folders belong to this project, even if they contain PDFs.
+            subdirectories[:] = [name for name in subdirectories
+                                 if name not in {"output", "obsidian", "source"}]
+    return sorted(projects)
 
 
 def read_state(project, filename, default):
@@ -67,7 +95,7 @@ def snapshot(project):
     checklists = list(project.glob("*_Validation_Checklist.md"))
     rows = checklist_rows(checklists[0]) if len(checklists) == 1 else {}
     drafts = list(project.glob("*_Draft.md"))
-    validated = list(project.glob("*_Validated.md"))
+    validated = validated_markdown_files(project)
     pages = len(rows)
     anchored = len(sections((validated or drafts)[0])) if validated or drafts else 0
     triaged = sum(row.get("Triage", "").casefold() in
@@ -76,7 +104,7 @@ def snapshot(project):
                   for row in rows.values())
     reviewed = sum(row.get("Visual review", "").casefold() == "whole page"
                    for row in rows.values())
-    manifest = project / "obsidian" / MANIFEST
+    manifest = vault_output(project) / MANIFEST
     assets = json.loads(manifest.read_text()) if manifest.exists() else {}
     config = read_state(project, "obsidian-export.json", {})
     tracker = project / "Progress.md"
@@ -129,7 +157,7 @@ def complete_obsidian_review(project):
         if not separator or count != 1:
             raise ValueError("Expected one Review in Obsidian row in the Phase 2 tracker.")
         report = only(project.glob("*_Validation_Report.md"), "validation report")
-        vault = project / "obsidian"
+        vault = vault_output(project)
         manifest = vault / MANIFEST
         manifest_bytes = manifest.read_bytes()
         entries = json.loads(manifest_bytes)
@@ -155,9 +183,7 @@ def main():
     parser.add_argument("ruling", nargs="?")
     args = parser.parse_args()
     if args.action == "projects":
-        print(json.dumps(sorted({str(p.parent.relative_to(BOOKS)) for p in BOOKS.rglob("*")
-                                if p.is_file() and p.suffix.lower() == ".pdf"
-                                and p.parent != BOOKS and "obsidian" not in p.parts})))
+        print(json.dumps(project_names()))
         return
     project = project_path(args.project)
     if args.action == "snapshot":

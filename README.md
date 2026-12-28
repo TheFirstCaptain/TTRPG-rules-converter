@@ -1,6 +1,6 @@
 # PDF to Markdown workspace
 
-Each project folder under `source-books/` holds one authoritative PDF, one searchable Markdown conversion, and its review records. [AGENTS.md](AGENTS.md) describes the conversion and visual review workflow.
+Each project folder under `source-books/` holds one authoritative PDF, the conversion draft and review records, and an `output/` folder for the deliverables. The approved Markdown is stored in `output/markdown-conversion/` and the Obsidian vault in `output/obsidian-conversion/`. [AGENTS.md](AGENTS.md) describes the conversion and visual review workflow.
 
 Git ignores the entire `source-books/` directory, including PDFs, extractions, converted Markdown, and Obsidian exports. Git also ignores PDF files anywhere in the workspace.
 
@@ -36,11 +36,11 @@ python3 review.py check "New Project"
 
 Run `next` after a restart or context loss. It verifies the intake PDF hash, refreshes the checkpoint in `Progress.md`, and renders the next incomplete pages into a temporary packet. Each page has a Markdown file with the PDF image, draft text, initial extraction, and existing checklist notes. Use `--batch-size` to adjust packet size. Save review results in the project files before moving on.
 
-The independent final validator uses `check` for mechanical checks, then verifies reference destinations and evaluates source ambiguities. Its verdict goes in the report before the conversion agent promotes the checked draft to `*_Validated.md`.
+The independent final validator uses `check` for mechanical checks, then verifies reference destinations and evaluates source ambiguities. Its verdict goes in the report before the conversion agent promotes the checked draft to `output/markdown-conversion/*_Validated.md`.
 
 ## Phase 2: Build the Obsidian vault
 
-Begin Phase 2 only after independent validation is complete and the approved Markdown has been promoted to `*_Validated.md`. Defer all Obsidian work, including previews and image selection, until then.
+Begin Phase 2 only after independent validation is complete and the approved Markdown has been promoted to `output/markdown-conversion/*_Validated.md`. Defer all Obsidian work, including previews and image selection, until then.
 
 Use the validated Markdown from Phase 1 and the original PDF to generate the project's Obsidian folders. The Markdown supplies the searchable notes, and the PDF supplies the selected source images.
 
@@ -50,7 +50,7 @@ Run the separate exporter from the workspace root with Python 3.10 or newer:
 python3 export_obsidian.py Warhammer
 ```
 
-Open the project's `obsidian/` folder as a vault and start at `Rulebook.md`. The export builds subject notes, links from the source navigation, and an index of physical PDF pages. The source discrepancy report is included as a reference note.
+Open the project's `output/obsidian-conversion/` folder as a vault and start at `Rulebook.md`. The export builds subject notes, links from the source navigation, and an index of physical PDF pages. The source discrepancy report is included as a reference note.
 
 For another project, pass its path relative to `source-books/`, such as `"Publisher/New Project"`. The exporter uses top-level navigation when the Markdown has it. An optional `obsidian-export.json` can specify chapter pages, more granular splits, and PDF images. Copy [the example configuration](templates/obsidian-export.example.json) into the project folder as `obsidian-export.json` and replace its sample headings, pages, and crops. Image crops are fractions of page width and height in `[x, y, width, height]` order, measured from the top left. Selected images are rendered with PDFKit and cropped using macOS `sips`.
 
@@ -103,5 +103,7 @@ Reopen and select Start / Resume to continue. Avoid running a separate manual
 review against a project while the app manages it.
 
 Select Obsidian vault after Phase 1 validation to run the separate Phase 2
-workflow. The Open Vault button opens an existing vault in Obsidian. The
+workflow. The Open Vault button opens an existing vault in Obsidian. For a newly
+generated vault that Obsidian has not registered, use its Open folder as vault
+option once and select the project's `output/obsidian-conversion/` folder. The
 conversion and export logs are stored in each project's `.app-activity.log`.

@@ -61,6 +61,10 @@ func createProject(named name: String, from pdf: URL, in sourceBooks: URL) throw
     defer { try? files.removeItem(at: staging) }
     try files.copyItem(at: pdf.resolvingSymlinksInPath(),
                        to: staging.appendingPathComponent(pdf.lastPathComponent))
+    for subfolder in ["output/markdown-conversion", "output/obsidian-conversion"] {
+        try files.createDirectory(at: staging.appendingPathComponent(subfolder, isDirectory: true),
+                                  withIntermediateDirectories: true)
+    }
     // moveItem fails if another import has already created the destination.
     try files.moveItem(at: staging, to: folder)
 }
@@ -692,7 +696,7 @@ final class Dashboard: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTabl
     }
     func generatedVault(for name: String) -> URL? {
         let vault = root.appendingPathComponent("source-books").appendingPathComponent(name)
-            .appendingPathComponent("obsidian", isDirectory: true)
+            .appendingPathComponent("output/obsidian-conversion", isDirectory: true)
         let files = FileManager.default
         var isDirectory: ObjCBool = false
         guard files.fileExists(atPath: vault.path, isDirectory: &isDirectory), isDirectory.boolValue,

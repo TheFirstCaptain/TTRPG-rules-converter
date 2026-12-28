@@ -29,6 +29,9 @@ struct Project {
 
     var stem: String { source.deletingPathExtension().lastPathComponent }
     var markdownName: String { "\(stem)_Draft.md" }
+    var markdownOutput: URL {
+        folder.appendingPathComponent("output/markdown-conversion", isDirectory: true)
+    }
 
     init(_ path: String) throws {
         let explicitFolder = URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
@@ -62,8 +65,12 @@ struct Project {
     }
 
     func existingOutput(endingWith suffixes: [String]) throws -> URL {
-        let matches = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            .filter { url in suffixes.contains { url.lastPathComponent.hasSuffix($0) } }
+        var candidates = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        if suffixes.contains("_Validated.md"), files.fileExists(atPath: markdownOutput.path) {
+            candidates += try files.contentsOfDirectory(at: markdownOutput, includingPropertiesForKeys: nil)
+                .filter { $0.lastPathComponent.hasSuffix("_Validated.md") }
+        }
+        let matches = candidates.filter { url in suffixes.contains { url.lastPathComponent.hasSuffix($0) } }
         guard matches.count == 1, let match = matches.first else {
             throw HarnessError("Expected one output with suffix \(suffixes.joined(separator: " or ")).")
         }
@@ -71,7 +78,10 @@ struct Project {
     }
 
     func initialize() throws {
-        let existing = try files.contentsOfDirectory(atPath: folder.path)
+        var existing = try files.contentsOfDirectory(atPath: folder.path)
+        if files.fileExists(atPath: markdownOutput.path) {
+            existing += try files.contentsOfDirectory(atPath: markdownOutput.path)
+        }
         let outputSuffixes = ["_Draft.md", "_Validated.md", "_Validation_Checklist.md", "_Validation_Report.md"]
         guard !existing.contains(where: { name in outputSuffixes.contains { name.hasSuffix($0) } }) else {
             throw HarnessError("Project outputs already exist. Resume review using the existing files.")
@@ -155,6 +165,9 @@ struct Project {
             try content.write(to: staging.appendingPathComponent(String(index)), atomically: true, encoding: .utf8)
         }
         try files.createDirectory(at: folder.appendingPathComponent("source"), withIntermediateDirectories: true)
+        try files.createDirectory(at: markdownOutput, withIntermediateDirectories: true)
+        try files.createDirectory(at: folder.appendingPathComponent("output/obsidian-conversion", isDirectory: true),
+                                  withIntermediateDirectories: true)
         var installed: [URL] = []
         do {
             for (index, (path, _)) in outputs.enumerated() {

@@ -13,7 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from progress_state import checkpoint, export_progress
+from progress_state import checkpoint, export_progress, validated_markdown_files, vault_output
 
 
 ROOT = Path(__file__).resolve().parent
@@ -312,20 +312,22 @@ def digest(path):
 
 
 def export(project, config):
-    candidates = [path for path in project.glob("*.md") if path.name.endswith(("_Validated.md", "_Draft.md"))]
+    candidates = [*project.glob("*_Draft.md"), *validated_markdown_files(project)]
     if len(candidates) != 1:
-        raise ValueError("Expected one consolidated Markdown file, which must end in _Validated.md for export.")
+        raise ValueError("Expected one validated Markdown file under output/markdown-conversion for export.")
     if not candidates[0].name.endswith("_Validated.md"):
-        raise ValueError("Complete Phase 1 and independent validation before exporting to Obsidian. Expected a _Validated.md file.")
+        raise ValueError("Complete Phase 1 and independent validation before exporting to Obsidian. Expected a _Validated.md file under output/markdown-conversion.")
     checkpoint(project, wait=True)
     export_progress(project, "Building notes and checking links")
     reports = list(project.glob("*_Validation_Report.md"))
     report = reports[0].read_text() if len(reports) == 1 else ""
     notes, assets = build_notes(candidates[0].read_text(), config, report)
-    destination = project / "obsidian"
+    destination = vault_output(project)
     manifest = destination / MANIFEST
-    if destination.is_symlink() or manifest.is_symlink():
+    if (destination.is_symlink() or manifest.is_symlink()
+            or not destination.resolve().is_relative_to(project.resolve())):
         raise ValueError("The vault and export manifest must be local files or directories.")
+    destination.parent.mkdir(parents=True, exist_ok=True)
     previous = json.loads(manifest.read_text()) if manifest.is_file() else {}
     paths = notes.keys() | assets.keys()
 

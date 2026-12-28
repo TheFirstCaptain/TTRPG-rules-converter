@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 
-from progress_state import ROOT, project_path, control, save_state
+from progress_state import ROOT, project_path, control, save_state, validated_markdown_files
 from review import checklist_rows
 from contradictions import pending
 
@@ -30,7 +30,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.exit(1, "A managed worker is already running for this project.\n")
-        if args.phase == "vault" and not list(project.glob("*_Validated.md")):
+        if args.phase == "vault" and not validated_markdown_files(project):
             parser.exit(1, "Phase 1 validation is required.\n")
         save_state(project, ".app-run.json", {"phase": args.phase, "status": "running"})
         try:
@@ -70,7 +70,7 @@ def main():
                 if args.phase == "conversion" and pending(project):
                     save_state(project, ".app-run.json", {"phase": args.phase, "status": "clarification"})
                     return
-                if args.phase == "vault" or list(project.glob("*_Validated.md")):
+                if args.phase == "vault" or validated_markdown_files(project):
                     break
                 after = reviewed_pages(project)
                 stalled = 0 if after > before else stalled + 1
@@ -88,7 +88,7 @@ def main():
             if control(project) != "run":
                 save_state(project, ".app-run.json", {"phase": args.phase, "status": control(project)})
         if control(project) == "run":
-            complete = args.phase == "conversion" and bool(list(project.glob("*_Validated.md")))
+            complete = args.phase == "conversion" and bool(validated_markdown_files(project))
             save_state(project, ".app-run.json", {"phase": args.phase,
                        "status": "complete" if complete else "returned"})
 

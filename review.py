@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 from export_obsidian import ROOT, SOURCE_BOOKS, PAGE, FENCE
-from progress_state import checkpoint
+from progress_state import checkpoint, validated_markdown_files
 
 
 def only(paths, label):
@@ -71,7 +71,7 @@ def run(args):
     pdf = only((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"), "source PDF")
     report = only(folder.glob("*_Validation_Report.md"), "validation report")
     checklist = only(folder.glob("*_Validation_Checklist.md"), "validation checklist")
-    draft = only((*folder.glob("*_Draft.md"), *folder.glob("*_Validated.md")), "consolidated Markdown")
+    draft = only((*folder.glob("*_Draft.md"), *validated_markdown_files(folder)), "consolidated Markdown")
     intake = report.read_text()
     fingerprint = re.search(r"SHA-256:\s*`([a-fA-F0-9]{64})`", intake)
     with pdf.open("rb") as source:
