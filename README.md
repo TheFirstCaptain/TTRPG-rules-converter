@@ -87,7 +87,7 @@ open the app directly from Finder. Rebuild after source changes using
 `./build-app.sh`. The bundle uses the workspace in which it was built and the
 Codex CLI and PATH captured during the build.
 
-The build generates the macOS app icon from `assets/AppIcon.png` and includes
+The build generates the macOS app icon from `app/Resources/AppIcon.png` and includes
 it in the application bundle. Replace the PNG and rebuild to update the icon.
 
 Choose an existing project or click New Conversion to select a PDF from your Mac or
@@ -107,3 +107,20 @@ workflow. The Open Vault button opens an existing vault in Obsidian. For a newly
 generated vault that Obsidian has not registered, use its Open folder as vault
 option once and select the project's `output/obsidian-conversion/` folder. The
 conversion and export logs are stored in each project's `.app-activity.log`.
+
+## Repository layout and tests
+
+- `app/Sources/` contains the AppKit application, typed project state, sidebar and detail views, backend client, and worker controller.
+- `app/Resources/` contains the application icon and bundle metadata.
+- `converter/` contains the Python project layout, Markdown parsing, review queue, progress tracking, Obsidian export and managed worker modules.
+- `tools/` contains the Swift PDFKit harness and standalone progress dashboard.
+- `scripts/` contains the build, launch and test commands. The familiar root-level commands remain available.
+- `templates/` contains project review and export templates. All project content and run history live under `source-books/`.
+
+Run the regression suite from the workspace root on macOS:
+
+```sh
+./scripts/test.sh
+```
+
+The suite uses disposable projects for project discovery and import, extraction and promotion paths, Markdown checks, vault generation, protected user edits, run controls, and fingerprint-specific review approval. It also type-checks the AppKit sources. Existing source books and approvals are retained.

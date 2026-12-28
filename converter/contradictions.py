@@ -1,5 +1,5 @@
 """Durable source clarification queue shared by the app and conversion agents."""
-from progress_state import read_state, save_state, managed_worker_active
+from .state import read_state, save_state, managed_worker_active
 
 FILENAME = "contradictions.json"
 

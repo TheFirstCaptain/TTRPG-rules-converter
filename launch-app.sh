@@ -1,5 +1,3 @@
 #!/bin/zsh
 set -e
-cd "${0:A:h}"
-./build-app.sh
-open ".build/Rulebook Converter.app"
+exec "${0:A:h}/scripts/launch-app.sh" "$@"
