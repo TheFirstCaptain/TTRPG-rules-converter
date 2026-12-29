@@ -159,3 +159,28 @@ extension ProjectSnapshot {
         ]
     }
 }
+
+extension PhaseSteps {
+    static func vaultTracker(from steps: [ReviewStep], active: Bool) -> [ReviewStep] {
+        let milestones = [
+            ("Select", "Review image candidates"),
+            ("Configure", "Configure image crops"),
+            ("Generate", "Generate Obsidian vault"),
+            ("Inspect", "Inspect crops and embeds"),
+            ("Review", "Review in Obsidian")
+        ]
+        var entries = milestones.map { title, name in
+            let step = steps.first { $0.title == name }
+            let detail = step?.detail.flatMap { $0.isEmpty ? nil : $0 } ?? name
+            return ReviewStep(title: title, status: step?.status ?? .pending,
+                              done: step?.done, total: step?.total, detail: detail)
+        }
+        if active, !entries.contains(where: { $0.status == .inProgress || $0.status == .blocked }),
+           let next = entries.firstIndex(where: { $0.status == .pending }) {
+            let entry = entries[next]
+            entries[next] = ReviewStep(title: entry.title, status: .inProgress,
+                                       done: entry.done, total: entry.total, detail: entry.detail)
+        }
+        return entries
+    }
+}

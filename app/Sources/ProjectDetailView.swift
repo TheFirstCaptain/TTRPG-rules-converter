@@ -25,9 +25,6 @@ final class ProjectDetailView: NSView {
     private let pageHeading = NSTextField(labelWithString: "")
     private let detailHeader = NSStackView()
     private lazy var headerHeight = detailHeader.heightAnchor.constraint(equalToConstant: 240)
-    private let steps = NSStackView()
-    private lazy var stepsHeight = steps.heightAnchor.constraint(equalToConstant: 0)
-    private var displayedSteps: [ReviewStep] = []
     private let details = NSTextView()
     private let activity = NSTextView()
     private let tabs = NSSplitView()
@@ -71,13 +68,6 @@ final class ProjectDetailView: NSView {
         trackerStatus.widthAnchor.constraint(equalTo: main.widthAnchor, constant: -48).isActive = true
         main.addArrangedSubview(summary)
         summary.widthAnchor.constraint(equalTo: main.widthAnchor, constant: -48).isActive = true
-        steps.orientation = .vertical
-        steps.alignment = .leading
-        steps.distribution = .fill
-        steps.spacing = 5
-        main.addArrangedSubview(steps)
-        steps.widthAnchor.constraint(equalTo: main.widthAnchor, constant: -48).isActive = true
-        stepsHeight.isActive = true
         let buttons = NSStackView(views: [startButton, pauseButton, stopButton,
             openProjectButton,
             openVaultButton])
@@ -139,7 +129,6 @@ final class ProjectDetailView: NSView {
                            completeReviewButton, contradictionsButton] { button.isEnabled = false }
             conversionTracker.isHidden = true
             trackerStatus.isHidden = true
-            showSteps([])
             setPanels(.empty)
             updateHeaderHeight()
             return
@@ -149,8 +138,8 @@ final class ProjectDetailView: NSView {
         let destination = selection.destination
         let overview = destination == .overview
         let vault = destination == .vault
-        conversionTracker.isHidden = vault
-        trackerStatus.isHidden = vault
+        conversionTracker.isHidden = false
+        trackerStatus.isHidden = false
         let active = localPhase != nil || state?.active == true
         let activePhase = localPhase ?? state?.activePhase
         let validated = state?.validated == true
@@ -206,11 +195,31 @@ final class ProjectDetailView: NSView {
             } else {
                 trackerStatus.stringValue = "Ready to start"
             }
-            showSteps([])
         } else if vault {
-            let exportStatus = vaultStatus == .done ? "Obsidian review complete" : state?.export.step ?? "No export run"
-            summary.stringValue = "\(validated ? "Validated source" : "Requires Phase 1 validation")  •  \(state?.selected ?? 0) crops configured  •  \(images) images  •  \(notes) notes\n\(exportStatus)"
-            showSteps(state?.steps.vault ?? [])
+            let entries = PhaseSteps.vaultTracker(from: state?.steps.vault ?? [],
+                                                  active: active && activePhase == .vault && validated)
+            conversionTracker.update(entries)
+            summary.stringValue = "Total pages: \(total)  •  Crops configured: \(state?.selected ?? 0)  •  Images exported: \(images)  •  Notes exported: \(notes)"
+            if project?.error != nil {
+                trackerStatus.stringValue = "Needs attention"
+            } else if !validated {
+                trackerStatus.stringValue = "Requires Phase 1 validation"
+            } else if vaultStatus == .done {
+                trackerStatus.stringValue = "Obsidian review complete"
+            } else if let stage = entries.first(where: { $0.status == .blocked }) {
+                trackerStatus.stringValue = "Needs attention — " + (stage.detail ?? stage.title)
+            } else if vaultStatus == .blocked {
+                trackerStatus.stringValue = "Obsidian conversion needs attention"
+            } else if let stage = entries.first(where: { $0.status == .inProgress }) {
+                let count = stage.done.flatMap { done in stage.total.flatMap { $0 > 0 ? " — \(done)/\($0) (\(Int(Double(done) / Double($0) * 100))%)" : nil } } ?? ""
+                trackerStatus.stringValue = (stage.detail ?? stage.title) + count
+            } else if state?.reviewReady == true {
+                trackerStatus.stringValue = "Ready for Obsidian review"
+            } else if let stage = entries.first(where: { $0.status == .pending }) {
+                trackerStatus.stringValue = "Next step — " + (stage.detail ?? stage.title)
+            } else {
+                trackerStatus.stringValue = "Ready to start"
+            }
         } else {
             func pageProgress(_ count: Int) -> String {
                 let percent = total > 0 ? Int(Double(count) / Double(total) * 100) : 0
@@ -228,7 +237,6 @@ final class ProjectDetailView: NSView {
             } else {
                 trackerStatus.stringValue = project?.error == nil ? "Ready to start" : "Needs attention"
             }
-            showSteps([])
         }
 
         let reviewDone = state?.steps.vault.last?.status == .done
@@ -273,7 +281,6 @@ final class ProjectDetailView: NSView {
         let views = detailHeader.arrangedSubviews.filter { !$0.isHidden }
         let width = max(200, detailHeader.bounds.width - 48)
         let contentHeight = views.reduce(CGFloat.zero) { height, view in
-            if view === steps { return height + stepsHeight.constant }
             if view is NSStackView { return height + 28 }
             if view === summary {
                 let bounds = NSRect(x: 0, y: 0, width: width, height: 1000)
@@ -282,54 +289,6 @@ final class ProjectDetailView: NSView {
             return height + view.intrinsicContentSize.height
         }
         headerHeight.constant = ceil(contentHeight + 22 + CGFloat(max(0, views.count - 1)) * detailHeader.spacing)
-    }
-
-    func showSteps(_ entries: [ReviewStep]) {
-        guard entries != displayedSteps else { return }
-        displayedSteps = entries
-        stepsHeight.constant = CGFloat(entries.count * 28 + max(0, entries.count - 1) * 5)
-        for view in steps.arrangedSubviews {
-            steps.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-        for entry in entries {
-            let state = entry.status
-            let row = NSStackView()
-            row.orientation = .horizontal
-            row.alignment = .centerY
-            row.spacing = 10
-            row.heightAnchor.constraint(equalToConstant: 28).isActive = true
-            let icon = statusIcon(state)
-            row.addArrangedSubview(icon)
-            let label = NSTextField(labelWithString: entry.title)
-            label.font = .systemFont(ofSize: 13, weight: .medium)
-            label.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            row.addArrangedSubview(label)
-            let done = entry.done
-            let total = entry.total ?? 0
-            if state == .inProgress {
-                let bar = NSProgressIndicator()
-                bar.style = .bar
-                bar.controlSize = .small
-                bar.isIndeterminate = total == 0
-                bar.maxValue = Double(max(total, 1))
-                bar.doubleValue = Double(done ?? 0)
-                bar.widthAnchor.constraint(equalToConstant: 120).isActive = true
-                row.addArrangedSubview(bar)
-                if bar.isIndeterminate { bar.startAnimation(nil) }
-            }
-            let text = done.flatMap { total > 0 ? "\($0) / \(total)" : nil } ?? state.rawValue
-            let badge = NSTextField(labelWithString: text)
-            badge.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
-            badge.textColor = state == .blocked ? .systemRed : .secondaryLabelColor
-            badge.alignment = .right
-            badge.widthAnchor.constraint(equalToConstant: 92).isActive = true
-            badge.toolTip = state.rawValue
-            row.addArrangedSubview(badge)
-            badge.trailingAnchor.constraint(equalTo: row.trailingAnchor).isActive = true
-            steps.addArrangedSubview(row)
-            row.widthAnchor.constraint(equalTo: steps.widthAnchor).isActive = true
-        }
     }
 
 }
