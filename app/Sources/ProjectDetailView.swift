@@ -19,6 +19,8 @@ final class ProjectDetailView: NSView {
     }
     private let title = NSTextField(labelWithString: "Select a project")
     private let status = NSTextField(labelWithString: "")
+    private let conversionTracker = ConversionTracker()
+    private let trackerStatus = NSTextField(labelWithString: "")
     private let summary = NSTextField(wrappingLabelWithString: "")
     private let pageHeading = NSTextField(labelWithString: "")
     private let detailHeader = NSStackView()
@@ -57,11 +59,18 @@ final class ProjectDetailView: NSView {
         status.font = .systemFont(ofSize: 14, weight: .medium)
         status.textColor = .secondaryLabelColor
         pageHeading.font = .systemFont(ofSize: 17, weight: .semibold)
-        for label in [title, status, pageHeading, summary] {
+        for label in [title, status, pageHeading] {
             label.alignment = .left
             main.addArrangedSubview(label)
             label.widthAnchor.constraint(equalTo: main.widthAnchor, constant: -48).isActive = true
         }
+        main.addArrangedSubview(conversionTracker)
+        conversionTracker.widthAnchor.constraint(equalTo: main.widthAnchor, constant: -48).isActive = true
+        trackerStatus.font = .systemFont(ofSize: 14, weight: .semibold)
+        main.addArrangedSubview(trackerStatus)
+        trackerStatus.widthAnchor.constraint(equalTo: main.widthAnchor, constant: -48).isActive = true
+        main.addArrangedSubview(summary)
+        summary.widthAnchor.constraint(equalTo: main.widthAnchor, constant: -48).isActive = true
         steps.orientation = .vertical
         steps.alignment = .leading
         steps.distribution = .fill
@@ -128,6 +137,8 @@ final class ProjectDetailView: NSView {
             completeReviewButton.isHidden = true
             for button in [startButton, pauseButton, stopButton, openProjectButton, openVaultButton,
                            completeReviewButton, contradictionsButton] { button.isEnabled = false }
+            conversionTracker.isHidden = true
+            trackerStatus.isHidden = true
             showSteps([])
             setPanels(.empty)
             updateHeaderHeight()
@@ -138,6 +149,8 @@ final class ProjectDetailView: NSView {
         let destination = selection.destination
         let overview = destination == .overview
         let vault = destination == .vault
+        conversionTracker.isHidden = vault
+        trackerStatus.isHidden = vault
         let active = localPhase != nil || state?.active == true
         let activePhase = localPhase ?? state?.activePhase
         let validated = state?.validated == true
@@ -170,8 +183,30 @@ final class ProjectDetailView: NSView {
         let images = state?.images ?? 0
         if overview {
             summary.stringValue = "Markdown: \(conversionStatus.rawValue)  •  \(reviewed) / \(total) pages verified\nObsidian: \(vaultStatus.rawValue)  •  \(notes) notes  •  \(images) images"
-            showSteps([ReviewStep(title: Destination.conversion.label, status: conversionStatus),
-                       ReviewStep(title: Destination.vault.label, status: vaultStatus)])
+            let markdownStage = localPhase == .conversion && conversionStatus == .pending ? .inProgress : conversionStatus
+            let obsidianStage = localPhase == .vault && vaultStatus == .pending ? .inProgress : vaultStatus
+            conversionTracker.update([
+                ReviewStep(title: "Convert to Markdown", status: markdownStage),
+                ReviewStep(title: "Convert to Obsidian", status: obsidianStage)
+            ])
+            if markdownStage == .done && obsidianStage == .done {
+                trackerStatus.stringValue = "Project complete"
+            } else if project?.error != nil {
+                trackerStatus.stringValue = "Needs attention"
+            } else if markdownStage == .blocked {
+                trackerStatus.stringValue = "Markdown conversion needs attention"
+            } else if obsidianStage == .blocked {
+                trackerStatus.stringValue = "Obsidian conversion needs attention"
+            } else if markdownStage == .inProgress {
+                trackerStatus.stringValue = "Converting to Markdown — \(reviewed) of \(total) pages verified"
+            } else if obsidianStage == .inProgress {
+                trackerStatus.stringValue = "Converting to Obsidian"
+            } else if markdownStage == .done {
+                trackerStatus.stringValue = "Ready for Obsidian conversion"
+            } else {
+                trackerStatus.stringValue = "Ready to start"
+            }
+            showSteps([])
         } else if vault {
             let exportStatus = vaultStatus == .done ? "Obsidian review complete" : state?.export.step ?? "No export run"
             summary.stringValue = "\(validated ? "Validated source" : "Requires Phase 1 validation")  •  \(state?.selected ?? 0) crops configured  •  \(images) images  •  \(notes) notes\n\(exportStatus)"
@@ -179,7 +214,18 @@ final class ProjectDetailView: NSView {
         } else {
             let next = (state?.nextPages ?? []).map(String.init).joined(separator: ", ")
             summary.stringValue = "\(reviewed) / \(total) pages verified  •  \(state?.triaged ?? 0) triaged  •  \(state?.anchored ?? 0) extracted\nIndependent validation: \(validated ? "Promoted" : "Pending")  •  Next pages: \(next.isEmpty ? "—" : next)"
-            showSteps(state?.steps.conversion ?? [])
+            let entries = state?.conversionTracker(active: active && activePhase == .conversion) ??
+                ["Extract", "Convert", "Review", "Resolve", "Validate"].map { ReviewStep(title: $0, status: .pending) }
+            conversionTracker.update(entries)
+            if validated {
+                trackerStatus.stringValue = "Validated Markdown ready"
+            } else if let stage = entries.first(where: { $0.status == .inProgress || $0.status == .blocked }) {
+                let count = stage.done.flatMap { done in stage.total.flatMap { $0 > 0 ? " — \(done) of \($0)" : nil } } ?? ""
+                trackerStatus.stringValue = (stage.status == .blocked ? "Needs attention — " + stage.title : stage.detail ?? stage.title) + count
+            } else {
+                trackerStatus.stringValue = project?.error == nil ? "Ready to start" : "Needs attention"
+            }
+            showSteps([])
         }
 
         let reviewDone = state?.steps.vault.last?.status == .done

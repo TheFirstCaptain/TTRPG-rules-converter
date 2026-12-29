@@ -124,3 +124,38 @@ struct ProjectState: Decodable {
         return snapshot?.phaseStatuses.forPhase(phase) ?? .pending
     }
 }
+
+extension ProjectSnapshot {
+    func conversionTracker(active: Bool) -> [ReviewStep] {
+        let complete = validated
+        let extracted = total > 0 && anchored >= total
+        let converted = total > 0 && triaged >= total
+        let verified = total > 0 && reviewed >= total
+        let resolving = steps.conversion.first { $0.title == "Resolve source contradictions" }
+        let validation = steps.conversion.first { $0.title == "Independent validation" }
+        let unresolved = contradictions.filter { $0.ruling.isEmpty }.count
+        let resolved = unresolved == 0 && (resolving?.status == .done ||
+            (converted && verified && validation?.status == .inProgress))
+        let failed = appRun.phase == .conversion && appRun.status == "error" && !active
+
+        func stage(_ title: String, done: Bool, current: Bool, blocked: Bool = false,
+                   count: Int? = nil, maximum: Int? = nil, detail: String) -> ReviewStep {
+            let status: StepStatus = complete || done ? .done : blocked || (current && failed) ? .blocked : current ? .inProgress : .pending
+            return ReviewStep(title: title, status: status, done: count, total: maximum, detail: detail)
+        }
+
+        return [
+            stage("Extract", done: extracted, current: !extracted && (active || anchored > 0 || failed),
+                  count: anchored, maximum: total, detail: "Extracting pages"),
+            stage("Convert", done: converted, current: extracted && !converted,
+                  count: triaged, maximum: total, detail: "Converting pages"),
+            stage("Review", done: verified, current: converted && !verified,
+                  count: reviewed, maximum: total, detail: "Reviewing pages"),
+            stage("Resolve", done: resolved, current: extracted && converted && verified && !resolved,
+                  blocked: unresolved > 0 || resolving?.status == .blocked,
+                  count: contradictions.count - unresolved, maximum: contradictions.count, detail: "Resolving discrepancies"),
+            stage("Validate", done: complete, current: extracted && converted && verified && resolved,
+                  blocked: resolved && validation?.status == .blocked, detail: "Validating Markdown")
+        ]
+    }
+}
