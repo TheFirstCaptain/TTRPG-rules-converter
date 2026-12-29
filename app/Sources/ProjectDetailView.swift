@@ -212,8 +212,11 @@ final class ProjectDetailView: NSView {
             summary.stringValue = "\(validated ? "Validated source" : "Requires Phase 1 validation")  •  \(state?.selected ?? 0) crops configured  •  \(images) images  •  \(notes) notes\n\(exportStatus)"
             showSteps(state?.steps.vault ?? [])
         } else {
-            let next = (state?.nextPages ?? []).map(String.init).joined(separator: ", ")
-            summary.stringValue = "\(reviewed) / \(total) pages verified  •  \(state?.triaged ?? 0) triaged  •  \(state?.anchored ?? 0) extracted\nIndependent validation: \(validated ? "Promoted" : "Pending")  •  Next pages: \(next.isEmpty ? "—" : next)"
+            func pageProgress(_ count: Int) -> String {
+                let percent = total > 0 ? Int(Double(count) / Double(total) * 100) : 0
+                return "\(count)/\(total) (\(percent)%)"
+            }
+            summary.stringValue = "Total pages: \(total)  •  Extracted: \(pageProgress(state?.anchored ?? 0))  •  Triaged: \(pageProgress(state?.triaged ?? 0))  •  Verified: \(pageProgress(reviewed))"
             let entries = state?.conversionTracker(active: active && activePhase == .conversion) ??
                 ["Extract", "Convert", "Review", "Resolve", "Validate"].map { ReviewStep(title: $0, status: .pending) }
             conversionTracker.update(entries)
