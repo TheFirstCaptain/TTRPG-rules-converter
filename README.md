@@ -83,7 +83,8 @@ Run from the workspace root:
 ```
 
 This builds and opens `.build/Rulebook Converter.app`. After the first build,
-open the app directly from Finder. Rebuild after source changes using
+double-click `Rulebook Converter.app` in the workspace root in Finder. The launcher
+points to the built application. Rebuild after source changes using
 `./build-app.sh`. The bundle uses the workspace in which it was built and the
 Codex CLI and PATH captured during the build.
 

@@ -221,19 +221,18 @@ final class ProjectDetailView: NSView {
                 trackerStatus.stringValue = "Ready to start"
             }
         } else {
-            func pageProgress(_ count: Int) -> String {
-                let percent = total > 0 ? Int(Double(count) / Double(total) * 100) : 0
-                return "\(count)/\(total) (\(percent)%)"
-            }
-            summary.stringValue = "Total pages: \(total)  •  Extracted: \(pageProgress(state?.anchored ?? 0))  •  Triaged: \(pageProgress(state?.triaged ?? 0))  •  Verified: \(pageProgress(reviewed))"
             let entries = state?.conversionTracker(active: active && activePhase == .conversion) ??
                 ["Extract", "Convert", "Review", "Resolve", "Validate"].map { ReviewStep(title: $0, status: .pending) }
             conversionTracker.update(entries)
+            summary.stringValue = "Extract: text and page anchors  •  Convert: page triage and reconstruction  •  Review: full PDF comparison\nResolve: source contradictions  •  Validate: independent approval and promotion"
             if validated {
                 trackerStatus.stringValue = "Validated Markdown ready"
-            } else if let stage = entries.first(where: { $0.status == .inProgress || $0.status == .blocked }) {
-                let count = stage.done.flatMap { done in stage.total.flatMap { $0 > 0 ? " — \(done) of \($0)" : nil } } ?? ""
-                trackerStatus.stringValue = (stage.status == .blocked ? "Needs attention — " + stage.title : stage.detail ?? stage.title) + count
+            } else if entries.contains(where: { $0.status == .inProgress }) &&
+                        (active && activePhase == .conversion || !entries.contains(where: { $0.status == .blocked })) {
+                let current = entries.filter { $0.status == .inProgress }.map { $0.title }.joined(separator: " and ")
+                trackerStatus.stringValue = active && activePhase == .conversion ? "In progress — " + current : "Ready to resume — " + current
+            } else if let stage = entries.first(where: { $0.status == .blocked }) {
+                trackerStatus.stringValue = "Needs attention — " + (stage.detail ?? stage.title)
             } else {
                 trackerStatus.stringValue = project?.error == nil ? "Ready to start" : "Needs attention"
             }

@@ -1,6 +1,6 @@
 import AppKit
 
-let bundle = Bundle.main.bundleURL
+let bundle = Bundle.main.bundleURL.resolvingSymlinksInPath()
 let contents = bundle.appendingPathComponent("Contents/Resources")
 func launchSetting(_ name: String) -> String? {
     try? String(contentsOf: contents.appendingPathComponent(name), encoding: .utf8)

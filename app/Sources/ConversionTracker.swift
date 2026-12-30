@@ -3,12 +3,15 @@ import AppKit
 final class ConversionTracker: NSView {
     private var stages: [ReviewStep] = []
 
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 58) }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: stages.contains { $0.done != nil } ? 76 : 58) }
 
     func update(_ entries: [ReviewStep]) {
         guard stages != entries else { return }
         stages = entries
-        let description = entries.map { "\($0.title): \($0.status.rawValue)" }.joined(separator: ", ")
+        invalidateIntrinsicContentSize()
+        let description = entries.map { stage in
+            "\(stage.title): \(stage.status.rawValue) · \(stage.progressLabel) · \(stage.detail ?? "")"
+        }.joined(separator: "\n")
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
         setAccessibilityLabel(description)
@@ -50,8 +53,12 @@ final class ConversionTracker: NSView {
             shape.fill()
             let marker = stage.status == .done ? "✓" : stage.status == .blocked ? "!" : String(index + 1)
             let center = left + segmentWidth / 2
-            drawLabel(marker, center: center, y: bar.midY + 3, font: .systemFont(ofSize: 15, weight: .semibold), color: foreground)
-            drawLabel(stage.title, center: center, y: bar.midY - 17, font: .systemFont(ofSize: 13, weight: .semibold), color: foreground)
+            let showProgress = stages.contains { $0.done != nil }
+            drawLabel(marker, center: center, y: bar.midY + (showProgress ? 12 : 3), font: .systemFont(ofSize: 15, weight: .semibold), color: foreground)
+            drawLabel(stage.title, center: center, y: bar.midY - (showProgress ? 7 : 17), font: .systemFont(ofSize: 13, weight: .semibold), color: foreground)
+            if showProgress {
+                drawLabel(stage.progressLabel, center: center, y: bar.midY - 25, font: .systemFont(ofSize: 11), color: foreground)
+            }
         }
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let dividerColor = dark ? NSColor(srgbRed: 0.88, green: 0.85, blue: 0.80, alpha: 1)

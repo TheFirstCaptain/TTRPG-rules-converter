@@ -42,6 +42,16 @@ struct ReviewStep: Decodable, Equatable {
     var done: Int? = nil
     var total: Int? = nil
     var detail: String? = nil
+
+    var progressLabel: String {
+        if let done, let total, total > 0 {
+            return "\(done)/\(total)"
+        }
+        if title == "Resolve", total == 0 {
+            return status == .done ? "No conflicts" : "None found"
+        }
+        return status.rawValue
+    }
 }
 
 struct Contradiction: Decodable {
@@ -146,16 +156,16 @@ extension ProjectSnapshot {
 
         return [
             stage("Extract", done: extracted, current: !extracted && (active || anchored > 0 || failed),
-                  count: anchored, maximum: total, detail: "Extracting pages"),
+                  count: anchored, maximum: total, detail: "Extract text and create page anchors"),
             stage("Convert", done: converted, current: extracted && !converted,
-                  count: triaged, maximum: total, detail: "Converting pages"),
-            stage("Review", done: verified, current: converted && !verified,
-                  count: reviewed, maximum: total, detail: "Reviewing pages"),
+                  count: triaged, maximum: total, detail: "Triage pages and reconstruct Markdown"),
+            stage("Review", done: verified, current: extracted && !verified && (triaged > 0 || reviewed > 0),
+                  count: reviewed, maximum: total, detail: "Compare all visible content with the PDF"),
             stage("Resolve", done: resolved, current: extracted && converted && verified && !resolved,
                   blocked: unresolved > 0 || resolving?.status == .blocked,
-                  count: contradictions.count - unresolved, maximum: contradictions.count, detail: "Resolving discrepancies"),
+                  count: contradictions.count - unresolved, maximum: contradictions.count, detail: "Resolve source contradictions"),
             stage("Validate", done: complete, current: extracted && converted && verified && resolved,
-                  blocked: resolved && validation?.status == .blocked, detail: "Validating Markdown")
+                  blocked: resolved && validation?.status == .blocked, detail: "Independent validation and promotion")
         ]
     }
 }
